@@ -1,0 +1,18 @@
+# Dataset files
+data/raw/
+data/processed/
+
+# ChromaDB
+chroma_db/
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables and secrets
+.env
