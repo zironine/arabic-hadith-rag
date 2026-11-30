@@ -1,6 +1,8 @@
 # Dataset files
 data/raw/
-data/processed/
+# Ignore processed data except the initial sample
+data/processed/*
+!data/processed/hadiths_1000.csv
 
 # ChromaDB
 chroma_db/
