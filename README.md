@@ -11,7 +11,7 @@ The system focuses on reliable retrieval, presevation of the original Hadith tex
  - Minimize the storage and logging fof user queries(Privacy).
  - Avoid generating religious rulings (Fatwah) or independent interpretations.
 ## Dataset
-**Source:**meeAtif/hadith_datasets
+**Source:** meeAtif/hadith_datasets
 	Collections:
 	 - Sahih al-Bukhari
 	 - Sahih Muslim
