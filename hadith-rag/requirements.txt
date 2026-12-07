@@ -1,0 +1,8 @@
+chromadb>=1.0
+sentence-transformers>=3.0     # runs BAAI/bge-m3
+pandas>=2.0
+numpy>=1.26
+requests>=2.31
+python-dotenv>=1.0
+streamlit>=1.36
+openai>=1.30                   # only used if OpenAI is the primary or fallback provider

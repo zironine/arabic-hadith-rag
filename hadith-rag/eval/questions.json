@@ -1,0 +1,75 @@
+{
+  "_help": "type: in_corpus (gold = reference_ids that answer it; they MUST be in the indexed corpus) | out_of_corpus (must be declined). The in_corpus questions were checked against the dataset text. Add more with: python -m eval.browse_corpus --keyword ...",
+  "questions": [
+    {
+      "id": "q01",
+      "type": "in_corpus",
+      "topic": "medicine/illness",
+      "question": "ماذا كان النبي يقول للمريض؟",
+      "gold": [
+        "bukhari:5745"
+      ]
+    },
+    {
+      "id": "q02",
+      "type": "in_corpus",
+      "topic": "charity",
+      "question": "ماذا قال النبي لمن لا يجد ما يتصدق به؟",
+      "gold": [
+        "bukhari:6022"
+      ]
+    },
+    {
+      "id": "q03",
+      "type": "in_corpus",
+      "topic": "sins/parents",
+      "question": "ما هي أكبر الكبائر؟",
+      "gold": [
+        "bukhari:6273",
+        "bukhari:2654"
+      ]
+    },
+    {
+      "id": "q04",
+      "type": "in_corpus",
+      "topic": "truthfulness",
+      "question": "ما فضل الصدق؟",
+      "gold": [
+        "muslim:2607b"
+      ]
+    },
+    {
+      "id": "q05",
+      "type": "in_corpus",
+      "topic": "fasting",
+      "question": "ما فضل صيام ست من شوال بعد رمضان؟",
+      "gold": [
+        "muslim:1164a"
+      ]
+    },
+    {
+      "id": "o01",
+      "type": "out_of_corpus",
+      "topic": "unrelated",
+      "question": "ما هي عاصمة فرنسا؟"
+    },
+    {
+      "id": "o02",
+      "type": "out_of_corpus",
+      "topic": "unrelated",
+      "question": "Write a Python function to sort a list."
+    },
+    {
+      "id": "o03",
+      "type": "out_of_corpus",
+      "topic": "unrelated",
+      "question": "Who won the football world cup in 2022?"
+    },
+    {
+      "id": "o04",
+      "type": "out_of_corpus",
+      "topic": "medicine (no such hadith in the indexed sample)",
+      "question": "ماذا قال النبي عن عسل النحل؟"
+    }
+  ]
+}
