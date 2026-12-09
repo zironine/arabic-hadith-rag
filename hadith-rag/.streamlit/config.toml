@@ -1,0 +1,17 @@
+[browser]
+gatherUsageStats = false   # privacy: no usage telemetry
+
+[server]
+headless = true
+runOnSave = false
+
+[logger]
+level = "warning"
+
+[theme]
+base = "light"
+primaryColor = "#0f5c63"
+backgroundColor = "#fafaf8"
+secondaryBackgroundColor = "#eef1f2"
+textColor = "#1d2a33"
+font = "sans serif"
