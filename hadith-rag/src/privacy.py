@@ -13,7 +13,7 @@ import logging
 import os
 
 _QUIET_LOGGERS = ["httpx", "httpcore", "urllib3", "chromadb", "sentence_transformers",
-                  "openai", "requests", "huggingface_hub", "streamlit"]
+                  "requests", "huggingface_hub", "streamlit"]
 
 
 class _DropEverythingBelowWarning(logging.Filter):

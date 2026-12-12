@@ -3,7 +3,9 @@ Evaluation of retrieval and answer generation.
 
     python -m eval.run_eval --sweep                              # retrieval only (no LLM): choose MAX_DISTANCE
     python -m eval.run_eval --provider ollama --model llama3     # full run with one provider (no fallback)
-    python -m eval.run_eval --provider openai --model gpt-4      # second row of the comparison table
+    python -m eval.run_eval --provider gemini --model gemini-2.5-flash-lite      # second row of the comparison table
+    python -m eval.run_eval --mvp ...                            # only the 30-question core set (6 per topic)
+    python -m eval.compare                                       # comparison table from the saved results
 
 Metrics:
   hadith_accuracy     in-corpus questions where >= 1 VERIFIED cited hadith is in the gold list
@@ -37,6 +39,13 @@ def gold_keys(q: dict) -> set[str]:
     return {g.lower() for g in q.get("gold", [])}      # e.g. "bukhari:5745"
 
 
+def _by(rows: list[dict], field: str) -> dict:
+    groups: dict[str, list[bool]] = {}
+    for r in rows:
+        groups.setdefault(r[field] or "-", []).append(bool(r["correct"]))
+    return {k: f"{sum(v)}/{len(v)}" for k, v in sorted(groups.items())}
+
+
 def sweep(questions: list[dict], k: int) -> None:
     rows = [(q, retrieve(q["question"], k)) for q in questions]
     inc = [(q, h) for q, h in rows if q["type"] == "in_corpus"]
@@ -61,9 +70,12 @@ def main() -> int:
     ap.add_argument("--model", default=None)
     ap.add_argument("--k", type=int, default=config.TOP_K)
     ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--mvp", action="store_true", help="only the 30-question core set")
     a = ap.parse_args()
 
     questions = load(Path(a.questions))
+    if a.mvp:
+        questions = [q for q in questions if q.get("mvp")]
     try:
         if a.sweep:
             sweep(questions, a.k)
@@ -79,7 +91,7 @@ def main() -> int:
             g, cited = gold_keys(q), {h.key for h in r.cited}
             is_in = q["type"] == "in_corpus"
             rows.append({
-                "id": q["id"], "type": q["type"], "topic": q.get("topic", ""), "question": q["question"],
+                "id": q["id"], "type": q["type"], "topic": q.get("topic", ""), "lang": q.get("lang", ""), "question": q["question"],
                 "status": r.status.value, "refused": r.refused,
                 "cited": ";".join(sorted(cited)), "gold": ";".join(sorted(g)),
                 "hit_at_k": bool(g & {h.key for h in r.candidates}) if g else "",
@@ -94,7 +106,7 @@ def main() -> int:
     inc = [r for r in rows if r["type"] == "in_corpus"]
     out = [r for r in rows if r["type"] == "out_of_corpus"]
     summary = {
-        "provider": a.provider, "model": a.model or "(default)", "k": a.k, "max_distance": config.MAX_DISTANCE,
+        "kind": "rag", "provider": a.provider, "model": a.model or "(default)", "k": a.k, "max_distance": config.MAX_DISTANCE,
         "n_in": len(inc), "n_out": len(out),
         "hadith_accuracy": round(sum(r["correct"] for r in inc) / max(len(inc), 1), 3),
         "citation_precision": round(statistics.mean([r["precision"] for r in inc if r["precision"] != ""] or [0]), 3),
@@ -102,6 +114,8 @@ def main() -> int:
         "refusal_rate": round(sum(r["refused"] for r in out) / max(len(out), 1), 3),
         "false_refusal_rate": round(sum(r["refused"] for r in inc) / max(len(inc), 1), 3),
         "seconds": round(time.time() - t0, 1),
+        "set": "mvp (30 questions)" if a.mvp else "full",
+        "accuracy_by_topic": _by(inc, "topic"), "accuracy_by_language": _by(inc, "lang"),
     }
     tag = f"{a.provider}_{(a.model or 'default').replace(':', '-')}"
     results = EVAL_DIR / "results"

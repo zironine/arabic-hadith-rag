@@ -2,7 +2,7 @@
 The RAG pipeline.
 
   question -> validate -> embed (BGE-M3) -> retrieve top-k -> rank/filter by distance
-           -> LLM (Ollama, falling back to OpenAI) -> verify citations -> RAGResult
+           -> LLM (Ollama, falling back to Gemini) -> verify citations -> RAGResult
 
 Guarantees:
   * Hadith text shown to the user always comes from the dataset, never from the LLM.

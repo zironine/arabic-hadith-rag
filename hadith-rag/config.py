@@ -47,14 +47,14 @@ TOP_K = 5
 MAX_DISTANCE = _env_float("MAX_DISTANCE", 0.55)
 
 # -------------------------------------------------------------------------- LLM
-PROVIDERS = ("ollama", "openai")
+PROVIDERS = ("ollama", "gemini")
 LLM_PRIMARY = os.getenv("LLM_PRIMARY", "ollama").lower()
-LLM_FALLBACK = os.getenv("LLM_FALLBACK", "openai").lower()      # "none" disables the fallback
+LLM_FALLBACK = os.getenv("LLM_FALLBACK", "gemini").lower()      # "none" disables the fallback
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3")
 OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "8192"))
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4")
-# The API key is read from OPENAI_API_KEY when needed. It is never stored or logged by this code.
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+# The API key is read from GEMINI_API_KEY when needed. It is never stored or logged by this code.
 LLM_TIMEOUT_S = _env_float("LLM_TIMEOUT_S", 120)
 
 if LLM_PRIMARY not in PROVIDERS:
