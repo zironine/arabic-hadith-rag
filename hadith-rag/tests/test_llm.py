@@ -2,10 +2,7 @@
 import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from types import SimpleNamespace
 
-import httpx
-import openai
 import pytest
 
 import config
@@ -15,10 +12,10 @@ from src.llm import LLMUnavailableError
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(config, "OLLAMA_URL", "http://127.0.0.1:9")   # nothing listens on port 9
     monkeypatch.setattr(config, "LLM_PRIMARY", "ollama")
-    monkeypatch.setattr(config, "LLM_FALLBACK", "openai")
+    monkeypatch.setattr(config, "LLM_FALLBACK", "gemini")
 
 
 def _serve(status: int, body: dict):
@@ -42,7 +39,7 @@ def test_nothing_available_raises_with_every_reason():
     with pytest.raises(LLMUnavailableError) as e:
         llm.generate("s", "u")
     kinds = [(a.provider, a.kind) for a in e.value.attempts]
-    assert kinds == [("ollama", "connection"), ("openai", "not_configured")]
+    assert kinds == [("ollama", "connection"), ("gemini", "not_configured")]
     assert all(not a.ok and a.message for a in e.value.attempts)
 
 
@@ -71,50 +68,64 @@ def test_ollama_success_and_model_missing_and_empty(monkeypatch):
     assert e.value.attempts[0].kind == "bad_response"
 
 
-def _openai_client(monkeypatch, exc=None, text="from openai"):
-    def create(**kw):
-        if exc:
-            raise exc
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
-    monkeypatch.setattr(openai, "OpenAI", lambda **kw: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+def _gemini_server(monkeypatch, status=200, body=None):
+    """A real local HTTP server standing in for the Gemini endpoint."""
+    if body is None:
+        body = {"candidates": [{"content": {"parts": [{"text": " from gemini "}]}}]}
+    srv = _serve(status, body)
+    monkeypatch.setenv("GEMINI_API_KEY", "key-test-not-real")
+    monkeypatch.setattr(llm, "_GEMINI_URL", f"http://127.0.0.1:{srv.server_port}/v1beta/models/{{model}}:generateContent")
+    return srv
 
 
-_REQ = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+def _err(code, status, message):
+    return {"error": {"code": code, "status": status, "message": message}}
 
 
-def _resp(code):
-    return httpx.Response(code, request=_REQ)
-
-
-@pytest.mark.parametrize("exc,kind", [
-    (openai.AuthenticationError("bad key sk-test-not-real", response=_resp(401), body=None), "auth"),
-    (openai.PermissionDeniedError("no", response=_resp(403), body=None), "auth"),
-    (openai.NotFoundError("no model", response=_resp(404), body=None), "model_not_found"),
-    (openai.RateLimitError("slow down", response=_resp(429), body=None), "rate_limit"),
-    (openai.APITimeoutError(request=_REQ), "timeout"),
-    (openai.APIConnectionError(request=_REQ), "connection"),
-    (openai.BadRequestError("ctx", response=_resp(400), body={"code": "context_length_exceeded"}), "context_length"),
-    (openai.InternalServerError("boom", response=_resp(500), body=None), "api_error"),
+@pytest.mark.parametrize("status,body,kind", [
+    (400, _err(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key. key-test-not-real"), "auth"),
+    (401, _err(401, "UNAUTHENTICATED", "bad key key-test-not-real"), "auth"),
+    (403, _err(403, "PERMISSION_DENIED", "no"), "auth"),
+    (404, _err(404, "NOT_FOUND", "model not found"), "model_not_found"),
+    (429, _err(429, "RESOURCE_EXHAUSTED", "quota"), "rate_limit"),
+    (400, _err(400, "INVALID_ARGUMENT", "The input token count exceeds the maximum number of tokens allowed"), "context_length"),
+    (400, _err(400, "INVALID_ARGUMENT", "bad request"), "api_error"),
+    (500, _err(500, "INTERNAL", "boom"), "api_error"),
+    (200, {"candidates": []}, "bad_response"),
+    (200, {"promptFeedback": {"blockReason": "SAFETY"}}, "bad_response"),
 ])
-def test_openai_errors_are_classified_and_never_leak_the_key(monkeypatch, exc, kind):
-    _openai_client(monkeypatch, exc)
+def test_gemini_errors_are_classified_and_never_leak_the_key(monkeypatch, status, body, kind):
+    _gemini_server(monkeypatch, status, body)
     with pytest.raises(LLMUnavailableError) as e:
-        llm.generate("s", "u", provider="openai")
+        llm.generate("s", "u", provider="gemini")
     attempt = e.value.attempts[0]
-    assert attempt.kind == kind and "sk-test" not in attempt.message
+    assert attempt.kind == kind and "key-test" not in attempt.message
 
 
-def test_fallback_to_openai_when_ollama_is_down(monkeypatch):
-    _openai_client(monkeypatch, text="answer from fallback")
+def test_gemini_connection_error_is_classified(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "key-test-not-real")
+    monkeypatch.setattr(llm, "_GEMINI_URL", "http://127.0.0.1:9/v1beta/models/{model}:generateContent")
+    with pytest.raises(LLMUnavailableError) as e:
+        llm.generate("s", "u", provider="gemini")
+    assert e.value.attempts[0].kind == "connection" and "key-test" not in e.value.attempts[0].message
+
+
+def test_gemini_success_uses_the_default_model_and_strips_text(monkeypatch):
+    _gemini_server(monkeypatch)
+    g = llm.generate("s", "u", provider="gemini")
+    assert (g.text, g.provider, g.model) == ("from gemini", "gemini", "gemini-2.5-flash-lite")
+
+
+def test_fallback_to_gemini_when_ollama_is_down(monkeypatch):
+    _gemini_server(monkeypatch, body={"candidates": [{"content": {"parts": [{"text": "answer from fallback"}]}}]})
     g = llm.generate("s", "u")
-    assert g.provider == "openai" and g.fallback_used and g.text == "answer from fallback"
-    assert [(a.provider, a.ok) for a in g.attempts] == [("ollama", False), ("openai", True)]
+    assert g.provider == "gemini" and g.fallback_used and g.text == "answer from fallback"
+    assert [(a.provider, a.ok) for a in g.attempts] == [("ollama", False), ("gemini", True)]
 
 
 def test_fallback_can_be_disabled(monkeypatch):
     monkeypatch.setattr(config, "LLM_FALLBACK", "none")
-    _openai_client(monkeypatch)
+    _gemini_server(monkeypatch)
     with pytest.raises(LLMUnavailableError) as e:
         llm.generate("s", "u")
     assert [a.provider for a in e.value.attempts] == ["ollama"]
@@ -122,9 +133,9 @@ def test_fallback_can_be_disabled(monkeypatch):
 
 def test_provider_status_reports_real_state(monkeypatch):
     assert llm.provider_status("ollama")[0] is False
-    assert llm.provider_status("openai") == (False, "no API key configured")
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
-    assert llm.provider_status("openai")[0] is True
+    assert llm.provider_status("gemini") == (False, "no API key configured")
+    monkeypatch.setenv("GEMINI_API_KEY", "key-test-not-real")
+    assert llm.provider_status("gemini")[0] is True
     assert llm._ollama_has_model(["llama3:latest"], "llama3")
     assert not llm._ollama_has_model(["llama3.1:8b"], "llama3")
     assert llm._ollama_has_model(["llama3:8b"], "llama3:8b") and not llm._ollama_has_model(["llama3:latest"], "llama3:8b")

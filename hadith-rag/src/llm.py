@@ -1,5 +1,5 @@
 """
-Answer-generation providers: Ollama (local) and OpenAI, with an explicit fallback.
+Answer-generation providers: Ollama (local) and Gemini, with an explicit fallback.
 
   * Every failure is classified (connection, model missing, bad credentials, rate limit, timeout, ...)
     and turned into a message that is safe to show: it never contains the question or any secret.
@@ -50,7 +50,7 @@ class Generation:
 
 
 def default_model(provider: str) -> str:
-    return config.OLLAMA_MODEL if provider == "ollama" else config.OPENAI_MODEL
+    return config.OLLAMA_MODEL if provider == "ollama" else config.GEMINI_MODEL
 
 
 # ----------------------------------------------------------------------------- Ollama
@@ -82,49 +82,61 @@ def _ollama(system: str, user: str, model: str) -> str:
     return text
 
 
-# ----------------------------------------------------------------------------- OpenAI
-def _openai(system: str, user: str, model: str) -> str:
-    key = os.getenv("OPENAI_API_KEY", "").strip()
+# ----------------------------------------------------------------------------- Gemini
+_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _gemini(system: str, user: str, model: str) -> str:
+    key = os.getenv("GEMINI_API_KEY", "").strip()
     if not key:
-        raise LLMProviderError("openai", "not_configured", "No OpenAI API key is configured (OPENAI_API_KEY).")
+        raise LLMProviderError("gemini", "not_configured", "No Gemini API key is configured (GEMINI_API_KEY).")
     try:
-        import openai
-    except ImportError:
-        raise LLMProviderError("openai", "not_configured",
-                               "The 'openai' package is not installed. Run: pip install openai") from None
-    client = openai.OpenAI(api_key=key, timeout=config.LLM_TIMEOUT_S, max_retries=1)
+        # The key goes in a header, never in the URL, so it cannot end up in an error message.
+        r = requests.post(
+            _GEMINI_URL.format(model=model),
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            json={"systemInstruction": {"parts": [{"text": system}]},
+                  "contents": [{"role": "user", "parts": [{"text": user}]}],
+                  "generationConfig": {"temperature": 0}},
+            timeout=config.LLM_TIMEOUT_S)
+    except requests.Timeout:
+        raise LLMProviderError("gemini", "timeout", "Gemini did not answer in time.") from None
+    except requests.ConnectionError:
+        raise LLMProviderError("gemini", "connection",
+                               "Could not reach the Gemini API. Check the internet connection.") from None
     try:
-        resp = client.chat.completions.create(
-            model=model, temperature=0,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
-    except openai.AuthenticationError:
-        raise LLMProviderError("openai", "auth", "The OpenAI API key was rejected. Check OPENAI_API_KEY.") from None
-    except openai.PermissionDeniedError:
-        raise LLMProviderError("openai", "auth", f"This API key is not allowed to use the model '{model}'.") from None
-    except openai.NotFoundError:
-        raise LLMProviderError("openai", "model_not_found",
-                               f"The OpenAI model '{model}' does not exist or this key cannot access it.") from None
-    except openai.RateLimitError:
-        raise LLMProviderError("openai", "rate_limit", "OpenAI rate limit or quota reached. Try again later.") from None
-    except openai.APITimeoutError:
-        raise LLMProviderError("openai", "timeout", "OpenAI did not answer in time.") from None
-    except openai.APIConnectionError:
-        raise LLMProviderError("openai", "connection",
-                               "Could not reach the OpenAI API. Check the internet connection.") from None
-    except openai.BadRequestError as exc:
-        kind = "context_length" if getattr(exc, "code", "") == "context_length_exceeded" else "api_error"
-        msg = ("The retrieved passages are too long for this OpenAI model's context window."
-               if kind == "context_length" else "OpenAI rejected the request (HTTP 400).")
-        raise LLMProviderError("openai", kind, msg) from None
-    except openai.APIStatusError as exc:
-        raise LLMProviderError("openai", "api_error", f"OpenAI returned HTTP {exc.status_code}.") from None
-    text = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+        body = r.json()
+    except ValueError:
+        body = {}
+    err = body.get("error") if isinstance(body, dict) else None
+    err = err if isinstance(err, dict) else {}
+    err_text = f"{err.get('status', '')} {err.get('message', '')}".lower()
+    if r.status_code != 200:
+        if r.status_code in (401, 403) or "api key not valid" in err_text or "api_key_invalid" in err_text:
+            if r.status_code == 403 and "model" in err_text:
+                raise LLMProviderError("gemini", "auth", f"This API key is not allowed to use the model '{model}'.")
+            raise LLMProviderError("gemini", "auth", "The Gemini API key was rejected. Check GEMINI_API_KEY.")
+        if r.status_code == 404:
+            raise LLMProviderError("gemini", "model_not_found",
+                                   f"The Gemini model '{model}' does not exist or this key cannot access it.")
+        if r.status_code == 429:
+            raise LLMProviderError("gemini", "rate_limit", "Gemini rate limit or quota reached. Try again later.")
+        if r.status_code == 400:
+            too_long = "token" in err_text and ("exceed" in err_text or "too long" in err_text or "limit" in err_text)
+            if too_long:
+                raise LLMProviderError("gemini", "context_length",
+                                       "The retrieved passages are too long for this Gemini model's context window.")
+            raise LLMProviderError("gemini", "api_error", "Gemini rejected the request (HTTP 400).")
+        raise LLMProviderError("gemini", "api_error", f"Gemini returned HTTP {r.status_code}.")
+    cands = body.get("candidates") if isinstance(body, dict) else None
+    parts = (((cands or [{}])[0].get("content") or {}).get("parts") or []) if cands else []
+    text = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
     if not text:
-        raise LLMProviderError("openai", "bad_response", "OpenAI returned an empty response.")
+        raise LLMProviderError("gemini", "bad_response", "Gemini returned an empty response.")
     return text
 
 
-_CALLERS = {"ollama": _ollama, "openai": _openai}
+_CALLERS = {"ollama": _ollama, "gemini": _gemini}
 
 
 # ----------------------------------------------------------------------------- public API
@@ -174,6 +186,6 @@ def provider_status(provider: str, model: str | None = None) -> tuple[bool, str]
         if not _ollama_has_model(names, model):
             return False, f"running, but model '{model}' is not installed (ollama pull {model})"
         return True, f"model '{model}' ready"
-    if not os.getenv("OPENAI_API_KEY", "").strip():
+    if not os.getenv("GEMINI_API_KEY", "").strip():
         return False, "no API key configured"
     return True, f"API key configured, model '{model}'"

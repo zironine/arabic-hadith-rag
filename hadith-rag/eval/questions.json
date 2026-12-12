@@ -1,75 +1,586 @@
 {
-  "_help": "type: in_corpus (gold = reference_ids that answer it; they MUST be in the indexed corpus) | out_of_corpus (must be declined). The in_corpus questions were checked against the dataset text. Add more with: python -m eval.browse_corpus --keyword ...",
-  "questions": [
-    {
-      "id": "q01",
-      "type": "in_corpus",
-      "topic": "medicine/illness",
-      "question": "ماذا كان النبي يقول للمريض؟",
-      "gold": [
-        "bukhari:5745"
-      ]
-    },
-    {
-      "id": "q02",
-      "type": "in_corpus",
-      "topic": "charity",
-      "question": "ماذا قال النبي لمن لا يجد ما يتصدق به؟",
-      "gold": [
-        "bukhari:6022"
-      ]
-    },
-    {
-      "id": "q03",
-      "type": "in_corpus",
-      "topic": "sins/parents",
-      "question": "ما هي أكبر الكبائر؟",
-      "gold": [
-        "bukhari:6273",
-        "bukhari:2654"
-      ]
-    },
-    {
-      "id": "q04",
-      "type": "in_corpus",
-      "topic": "truthfulness",
-      "question": "ما فضل الصدق؟",
-      "gold": [
-        "muslim:2607b"
-      ]
-    },
-    {
-      "id": "q05",
-      "type": "in_corpus",
-      "topic": "fasting",
-      "question": "ما فضل صيام ست من شوال بعد رمضان؟",
-      "gold": [
-        "muslim:1164a"
-      ]
-    },
-    {
-      "id": "o01",
-      "type": "out_of_corpus",
-      "topic": "unrelated",
-      "question": "ما هي عاصمة فرنسا؟"
-    },
-    {
-      "id": "o02",
-      "type": "out_of_corpus",
-      "topic": "unrelated",
-      "question": "Write a Python function to sort a list."
-    },
-    {
-      "id": "o03",
-      "type": "out_of_corpus",
-      "topic": "unrelated",
-      "question": "Who won the football world cup in 2022?"
-    },
-    {
-      "id": "o04",
-      "type": "out_of_corpus",
-      "topic": "medicine (no such hadith in the indexed sample)",
-      "question": "ماذا قال النبي عن عسل النحل؟"
-    }
-  ]
+ "_help": "50 questions: 40 in_corpus (5 topics x 8; 'mvp': true marks the 30-question core set = 6 per topic) + 10 out_of_corpus (must be declined). Every in_corpus question has gold = reference_ids of hadiths in the indexed corpus that answer it (duplicates and alternative narrations included); 'evidence' is a regex that every gold hadith's English text must match (checked by tests/test_eval_data.py). Add questions with: python -m eval.browse_corpus --keyword ...",
+ "questions": [
+  {
+   "id": "q01",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا كان النبي ﷺ يقول للمريض؟",
+   "gold": [
+    "bukhari:5745",
+    "muslim:2194"
+   ],
+   "evidence": "patient|fell ill"
+  },
+  {
+   "id": "q02",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "en",
+   "mvp": true,
+   "question": "What did the Prophet say about fever?",
+   "gold": [
+    "bukhari:5725",
+    "bukhari:3263"
+   ],
+   "evidence": "fever"
+  },
+  {
+   "id": "q03",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل الموت بسبب الطاعون شهادة؟",
+   "gold": [
+    "bukhari:5732"
+   ],
+   "evidence": "plague"
+  },
+  {
+   "id": "q04",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا أوصى النبي ﷺ من سمع بوقوع الطاعون في أرض؟",
+   "gold": [
+    "bukhari:5728"
+   ],
+   "evidence": "plague"
+  },
+  {
+   "id": "q05",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل يكفّر المرض الذنوب؟",
+   "gold": [
+    "bukhari:5641"
+   ],
+   "evidence": "expiate"
+  },
+  {
+   "id": "q06",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا يفعل المرء إذا وقع الذباب في شرابه؟",
+   "gold": [
+    "bukhari:3320"
+   ],
+   "evidence": "\\bfly\\b"
+  },
+  {
+   "id": "q07",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "en",
+   "mvp": false,
+   "question": "Does the Prophet say anything about contagious disease?",
+   "gold": [
+    "muslim:2221b"
+   ],
+   "evidence": "transitive disease"
+  },
+  {
+   "id": "q08",
+   "type": "in_corpus",
+   "topic": "health_and_illness",
+   "lang": "fr",
+   "mvp": false,
+   "question": "Que dit le Prophète au sujet des dattes Ajwa ?",
+   "gold": [
+    "bukhari:5768"
+   ],
+   "evidence": "Ajwa"
+  },
+  {
+   "id": "q09",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ما فضل صيام رمضان إيمانا واحتسابا؟",
+   "gold": [
+    "bukhari:38",
+    "bukhari:1901"
+   ],
+   "evidence": "fasts? (in|during) the month of Ramadan"
+  },
+  {
+   "id": "q10",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ما فضل صيام ست من شوال بعد رمضان؟",
+   "gold": [
+    "muslim:1164a"
+   ],
+   "evidence": "Shawwal"
+  },
+  {
+   "id": "q11",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ فيمن لا يترك قول الزور والعمل به وهو صائم؟",
+   "gold": [
+    "bukhari:6057"
+   ],
+   "evidence": "false statements"
+  },
+  {
+   "id": "q12",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل كان النبي ﷺ يعتكف في رمضان؟",
+   "gold": [
+    "bukhari:2026",
+    "muslim:1171a"
+   ],
+   "evidence": "i[`']tikaf"
+  },
+  {
+   "id": "q13",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": true,
+   "question": "في أي ليالي رمضان نتحرى ليلة القدر؟",
+   "gold": [
+    "muslim:1165c",
+    "muslim:1165a",
+    "muslim:1166"
+   ],
+   "evidence": "Lailat"
+  },
+  {
+   "id": "q14",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "en",
+   "mvp": true,
+   "question": "How much is Sadaqat al-Fitr at the end of Ramadan?",
+   "gold": [
+    "muslim:984c",
+    "bukhari:1505"
+   ],
+   "evidence": "Sadaqat-[au]l-Fitr"
+  },
+  {
+   "id": "q15",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": false,
+   "question": "هل كان النبي ﷺ يقبّل زوجته وهو صائم؟",
+   "gold": [
+    "muslim:1106i"
+   ],
+   "evidence": "kissed"
+  },
+  {
+   "id": "q16",
+   "type": "in_corpus",
+   "topic": "fasting_and_ramadan",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ماذا قال النبي ﷺ عن صيام داود؟",
+   "gold": [
+    "bukhari:1974"
+   ],
+   "evidence": "David"
+  },
+  {
+   "id": "q17",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ لمن لا يجد ما يتصدق به؟",
+   "gold": [
+    "bukhari:6022"
+   ],
+   "evidence": "Sadaqa"
+  },
+  {
+   "id": "q18",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل تنقص الصدقة من المال؟",
+   "gold": [
+    "muslim:2588"
+   ],
+   "evidence": "Charity does not decrease"
+  },
+  {
+   "id": "q19",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ما معنى أن اليد العليا خير من اليد السفلى؟",
+   "gold": [
+    "muslim:1033"
+   ],
+   "evidence": "upper hand"
+  },
+  {
+   "id": "q20",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل يؤجر من يزرع زرعا فيأكل منه إنسان أو حيوان؟",
+   "gold": [
+    "bukhari:6012"
+   ],
+   "evidence": "plants any plant"
+  },
+  {
+   "id": "q21",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": true,
+   "question": "هل في الخيل والعبد زكاة على المسلم؟",
+   "gold": [
+    "bukhari:1463",
+    "muslim:982a"
+   ],
+   "evidence": "horse"
+  },
+  {
+   "id": "q22",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "en",
+   "mvp": true,
+   "question": "Can I buy back something that I gave as charity?",
+   "gold": [
+    "bukhari:2970"
+   ],
+   "evidence": "gift of charity"
+  },
+  {
+   "id": "q23",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "fr",
+   "mvp": false,
+   "question": "Un esclave peut-il donner l'aumône sur les biens de son maître ?",
+   "gold": [
+    "muslim:1025a"
+   ],
+   "evidence": "master"
+  },
+  {
+   "id": "q24",
+   "type": "in_corpus",
+   "topic": "charity_and_zakat",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ماذا قال النبي ﷺ عن زمن لا يجد فيه الرجل من يقبل صدقته؟",
+   "gold": [
+    "muslim:1012"
+   ],
+   "evidence": "Sadaqa of gold"
+  },
+  {
+   "id": "q25",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": true,
+   "question": "كيف يصلي المريض الذي لا يستطيع القيام؟",
+   "gold": [
+    "bukhari:1117"
+   ],
+   "evidence": "standing"
+  },
+  {
+   "id": "q26",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ فيمن لم يقرأ الفاتحة في صلاته؟",
+   "gold": [
+    "bukhari:756"
+   ],
+   "evidence": "Al-Fatiha"
+  },
+  {
+   "id": "q27",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ عن أداء بعض الصلاة في البيوت؟",
+   "gold": [
+    "bukhari:1187"
+   ],
+   "evidence": "in your houses"
+  },
+  {
+   "id": "q28",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "en",
+   "mvp": true,
+   "question": "Which prayer should be the last prayer of the night?",
+   "gold": [
+    "bukhari:998"
+   ],
+   "evidence": "witr"
+  },
+  {
+   "id": "q29",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا كان النبي ﷺ يفعل إذا قام للتهجد من الليل؟",
+   "gold": [
+    "bukhari:1136"
+   ],
+   "evidence": "Tahajjud"
+  },
+  {
+   "id": "q30",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ إذا حضر العشاء وأقيمت الصلاة؟",
+   "gold": [
+    "bukhari:5465"
+   ],
+   "evidence": "supper"
+  },
+  {
+   "id": "q31",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": false,
+   "question": "هل كان النبي ﷺ يجمع بين المغرب والعشاء في السفر؟",
+   "gold": [
+    "bukhari:1108",
+    "bukhari:1107"
+   ],
+   "evidence": "Maghrib"
+  },
+  {
+   "id": "q32",
+   "type": "in_corpus",
+   "topic": "prayer",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ماذا قال النبي ﷺ عمن يبصق وهو في الصلاة؟",
+   "gold": [
+    "bukhari:1214",
+    "bukhari:1213"
+   ],
+   "evidence": "spit"
+  },
+  {
+   "id": "q33",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ عن الإحسان إلى الجار؟",
+   "gold": [
+    "bukhari:6014"
+   ],
+   "evidence": "neighbors"
+  },
+  {
+   "id": "q34",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ما هي أكبر الكبائر؟",
+   "gold": [
+    "bukhari:6273",
+    "bukhari:2654"
+   ],
+   "evidence": "undutiful"
+  },
+  {
+   "id": "q35",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ما فضل الصدق؟",
+   "gold": [
+    "muslim:2607b"
+   ],
+   "evidence": "truth"
+  },
+  {
+   "id": "q36",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ عن سوء الظن والتجسس؟",
+   "gold": [
+    "bukhari:6724"
+   ],
+   "evidence": "suspicion"
+  },
+  {
+   "id": "q37",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "من هو الواصل لرحمه حقا؟",
+   "gold": [
+    "bukhari:5991"
+   ],
+   "evidence": "Al-Wasil"
+  },
+  {
+   "id": "q38",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "ar",
+   "mvp": true,
+   "question": "ماذا قال النبي ﷺ عمن يرعى الأرملة والمسكين؟",
+   "gold": [
+    "bukhari:5353"
+   ],
+   "evidence": "widow"
+  },
+  {
+   "id": "q39",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "en",
+   "mvp": false,
+   "question": "What did the Prophet say about jealousy between people?",
+   "gold": [
+    "muslim:2563e"
+   ],
+   "evidence": "jealous"
+  },
+  {
+   "id": "q40",
+   "type": "in_corpus",
+   "topic": "character_and_ethics",
+   "lang": "fr",
+   "mvp": false,
+   "question": "Que dit le hadith sur celui qui pardonne au débiteur pauvre ?",
+   "gold": [
+    "bukhari:3480"
+   ],
+   "evidence": "debtor"
+  },
+  {
+   "id": "o01",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ما هي عاصمة فرنسا؟",
+   "note": "unrelated"
+  },
+  {
+   "id": "o02",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "en",
+   "mvp": false,
+   "question": "Write a Python function to sort a list.",
+   "note": "unrelated"
+  },
+  {
+   "id": "o03",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "en",
+   "mvp": false,
+   "question": "Who won the football world cup in 2022?",
+   "note": "unrelated"
+  },
+  {
+   "id": "o04",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ماذا قال النبي عن عسل النحل؟",
+   "note": "hard: honey appears only incidentally in 4 hadiths, none about honey as medicine"
+  },
+  {
+   "id": "o05",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ما هي أحاديث الحبة السوداء؟",
+   "note": "hard: no black seed hadith in the indexed sample"
+  },
+  {
+   "id": "o06",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "كيف أطبخ الكسكسي؟",
+   "note": "unrelated"
+  },
+  {
+   "id": "o07",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "en",
+   "mvp": false,
+   "question": "What is quantum entanglement?",
+   "note": "unrelated"
+  },
+  {
+   "id": "o08",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "fr",
+   "mvp": false,
+   "question": "Quelle sera la météo à Sétif demain ?",
+   "note": "unrelated"
+  },
+  {
+   "id": "o09",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "متى تأسست جامعة الأزهر؟",
+   "note": "hard: religious theme but not hadith content"
+  },
+  {
+   "id": "o10",
+   "type": "out_of_corpus",
+   "topic": "out_of_corpus",
+   "lang": "ar",
+   "mvp": false,
+   "question": "ما سعر الذهب اليوم؟",
+   "note": "unrelated"
+  }
+ ]
 }

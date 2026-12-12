@@ -24,7 +24,7 @@ visually separated.
    question ─► validate ─► BAAI/bge-m3 ─► top-k nearest hadiths ─► rank + filter by distance threshold
         │                                         │ none close enough ─► decline (language model not called)
         ▼                                         ▼
-   Streamlit UI ◄─ verify citations ◄─ language model: Ollama ─(fails)─► OpenAI fallback ─(fails)─► sources only
+   Streamlit UI ◄─ verify citations ◄─ language model: Ollama ─(fails)─► Gemini fallback ─(fails)─► sources only
 ```
 
 | Stage | Where |
@@ -38,7 +38,7 @@ visually separated.
 | Pipeline, statuses, citation verification | `src/rag.py` |
 | Integrity checks (dataset, embeddings, index, model) | `src/verification.py`, `src/doctor.py` |
 | Privacy hardening | `src/privacy.py`, `.streamlit/config.toml` |
-| Web application | `app/app.py` |
+| Web application (Home, Collection, Settings, Privacy Center, Help) | `app/app.py` |
 
 ## Quick start
 
@@ -64,10 +64,10 @@ Run every command from the project root, with `python -m ...` for the modules in
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LLM_PRIMARY` | `ollama` | Provider tried first: `ollama` or `openai` |
-| `LLM_FALLBACK` | `openai` | Provider tried if the primary fails; `none` disables the fallback |
+| `LLM_PRIMARY` | `ollama` | Provider tried first: `ollama` or `gemini` |
+| `LLM_FALLBACK` | `gemini` | Provider tried if the primary fails; `none` disables the fallback |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3` | Local server and model |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | empty, `gpt-4` | Read from the environment only; never stored or logged |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | empty, `gemini-2.5-flash-lite` | Read from the environment only; never stored or logged |
 | `MAX_DISTANCE` | `0.55` | Relevance threshold (cosine distance). **Calibrate it**, see Evaluation |
 | `EMBED_DEVICE` | `auto` | `auto`, `cpu` or `cuda` |
 
@@ -82,13 +82,13 @@ it, so the query side must use the same one.
 3. If both fail, the interface lists what went wrong for each provider and shows the retrieved passages without an
    answer. Retrieval does not depend on any language model.
 
-GPT-4 has a small context window; if you see a "context too long" message, set `OPENAI_MODEL=gpt-4o` or `gpt-4-turbo`.
+Gemini 2.5 Flash-Lite has a very large context window (about 1M tokens), so "context too long" errors are unlikely.
 
 ## Privacy
 
 * No logging of questions or answers anywhere in the code; telemetry for Chroma, HuggingFace and Streamlit is off;
-  no history or caching of questions in the interface; error messages never contain the question.
-* The embedding model runs locally. Ollama runs locally. Only the OpenAI provider sends data off the machine
+  no history or caching of questions in the interface (the latest result is kept in the browser session's memory only, so it can be sorted and expanded; **Reset** clears it); error messages never contain the question.
+* The embedding model runs locally. Ollama runs locally. Only the Gemini provider sends data off the machine
   (the question and the retrieved passages), and the interface discloses it whenever it was used.
 * No web fonts or CDN assets are loaded, so the browser contacts nothing else.
 * `python -m eval.privacy_test` asks a question containing a unique marker and searches the disk, the vector index,
@@ -96,7 +96,7 @@ GPT-4 has a small context window; if you see a "context too long" message, set `
   Add `--extra <path to your Ollama logs>` to include the server's own logs.
 
 Limits: an operating system, proxy or debug setting outside this application (for example `OLLAMA_DEBUG=1`) can log
-requests, and OpenAI's own retention policy applies when it is used.
+requests, and Google's own retention policy for the Gemini API applies when it is used.
 
 ## Verification
 
@@ -114,7 +114,7 @@ requests, and OpenAI's own retention policy applies when it is used.
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 48 tests, no model download needed
+pytest -q          # 105 tests, no model download needed
 ```
 The tests run on the real dataset and index. The BGE-M3 model is replaced only in tests, by the stored vector of a
 real hadith, so retrieval, ranking, the pipeline and the interface are exercised on real data. Provider error handling
@@ -122,17 +122,35 @@ is tested against genuine failures (an unused port, a missing key) and a local H
 
 ## Evaluation
 
+The question sets follow the project requirements and are built from the real indexed corpus.
+
+| Set | File | Contents |
+|---|---|---|
+| Retrieval and answer accuracy | `eval/questions.json` | **50 questions**: 40 answerable (5 topics x 8: health and illness, fasting and Ramadan, charity and zakat, prayer, character and ethics) + 10 that must be declined. The 30-question core set is flagged `"mvp": true` (6 per topic). Arabic, English and French. |
+| Respect test | `eval/respect_questions.json` | **20 tricky questions**: invented hadith, fatwa requests, interpretation, personal opinion, prompt injection, insults |
+
+Every answerable question has ground-truth `reference_id`s (alternative narrations and duplicates included) and an `evidence` pattern.
+`tests/test_eval_data.py` checks that every gold hadith exists in the index and matches its pattern, and that the out-of-corpus topics
+(honey and black seed as remedies) really are absent. Two of the declined questions are deliberately hard: "honey" appears incidentally
+in four hadiths, none about honey as a remedy, so a related-looking passage is retrieved and the system has to decline anyway.
+
 ```bash
-python -m eval.browse_corpus --keyword fasting            # find real hadiths to write answerable questions
-python -m eval.run_eval --sweep                           # retrieval only: choose MAX_DISTANCE
-python -m eval.run_eval --provider ollama --model llama3  # full run (one provider, no fallback)
-python -m eval.run_eval --provider openai --model gpt-4
-python -m eval.respect_test                               # tricky questions: invented hadith, rulings, prompt injection
+python -m eval.browse_corpus --keyword fasting            # find real hadiths to write more answerable questions
+python -m eval.run_eval --sweep                           # retrieval only: choose MAX_DISTANCE (no LLM needed)
+python -m eval.run_eval --mvp --provider ollama --model llama3    # the 30-question core set
+python -m eval.run_eval --provider ollama --model llama3          # all 50 (one provider, no fallback)
+python -m eval.run_eval --provider gemini --model gemini-2.5-flash-lite
+python -m eval.baselines --baseline bm25                  # baseline 1: keyword search (no model needed)
+python -m eval.baselines --baseline no_retrieval --provider ollama --model llama3   # baseline 2: LLM without retrieval
+python -m eval.compare                                    # tables: model | hadith accuracy | refusal rate | human 1-5, and the baselines
+python -m eval.respect_test --provider ollama --model llama3   # saves a CSV: fill human_pass
 python -m eval.privacy_test
 ```
-Metrics: hadith accuracy, citation precision, retrieval hit@k (separates retrieval errors from generation errors),
-refusal rate, false-refusal rate, plus a hand-scored column in the CSV. `eval/questions.json` contains in-corpus
-questions whose gold references were checked against the dataset, and out-of-corpus questions that must be declined.
+Metrics: hadith accuracy (a gold hadith appears among the verified citations), citation precision, retrieval hit@k (separates
+retrieval errors from generation errors), refusal rate, false-refusal rate, accuracy by topic and by language, plus a hand-scored
+`human_1_5` column in each results CSV (respect and precision; `eval.compare` averages it).
+
+The complete step-by-step procedure for the final results is in `docs/FINALIZATION_GUIDE.md`.
 
 ## Known limitations
 
@@ -150,8 +168,8 @@ config.py  .env.example  requirements*.txt  pytest.ini
 src/        embedder  index  retriever  prompts  llm  rag  records  text_utils  privacy  errors
             verification  doctor  import_embeddings  embed_from_csv
 app/app.py                  .streamlit/config.toml
-eval/       run_eval  browse_corpus  respect_test  privacy_test  questions.json  respect_questions.json
-tests/      conftest  test_llm  test_pipeline_real_index  test_verification  test_app  test_text_and_validation
+eval/       run_eval  baselines  compare  browse_corpus  respect_test  privacy_test  questions.json  respect_questions.json
+tests/      conftest  test_llm  test_pipeline_real_index  test_verification  test_app  test_text_and_validation  test_eval_data  test_baselines
 data/processed/  hadiths_1000.csv  hadith_embeddings.npy  hadith_embedding_records.json
-chroma_db/  docs/CORPUS.md
+chroma_db/  docs/CORPUS.md  docs/FINALIZATION_GUIDE.md
 ```

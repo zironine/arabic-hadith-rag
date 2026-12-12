@@ -62,24 +62,24 @@ def test_answer_without_a_verifiable_citation_is_withheld(use_vector, monkeypatc
 
 
 def test_llm_unavailable_still_returns_real_sources_and_never_an_answer(use_vector, monkeypatch):
-    """Genuine failure: nothing listens on the Ollama port and there is no OpenAI key."""
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    """Genuine failure: nothing listens on the Ollama port and there is no Gemini key."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(config, "OLLAMA_URL", "http://127.0.0.1:9")
     use_vector(500)
     question = "سؤال سري UNIQUE-QUESTION-TEXT"
     r = rag.answer(question, max_distance=1.0)
     assert r.status is Status.LLM_UNAVAILABLE and not r.refused
     assert r.answer is None and r.cited == [] and r.relevant        # sources yes, fabricated answer never
-    assert [a.provider for a in r.attempts] == ["ollama", "openai"] and not any(a.ok for a in r.attempts)
+    assert [a.provider for a in r.attempts] == ["ollama", "gemini"] and not any(a.ok for a in r.attempts)
     assert "UNIQUE-QUESTION-TEXT" not in repr(r.attempts) + r.message   # errors never echo the question
 
 
 def test_fallback_provider_is_reported(use_vector, monkeypatch):
     ref = use_vector(137)
-    atts = [llm.Attempt("ollama", "llama3", False, "connection", "down"), llm.Attempt("openai", "gpt-4", True)]
-    monkeypatch.setattr(llm, "generate", lambda *a, **k: llm.Generation(f"[{ref}]", "openai", "gpt-4", True, atts))
+    atts = [llm.Attempt("ollama", "llama3", False, "connection", "down"), llm.Attempt("gemini", "gemini-2.5-flash-lite", True)]
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: llm.Generation(f"[{ref}]", "gemini", "gemini-2.5-flash-lite", True, atts))
     r = rag.answer("ما فضل الصدق؟", max_distance=1.0)
-    assert r.status is Status.ANSWERED and r.fallback_used and r.provider == "openai" and r.attempts[0].message == "down"
+    assert r.status is Status.ANSWERED and r.fallback_used and r.provider == "gemini" and r.attempts[0].message == "down"
 
 
 def test_invalid_question_never_reaches_retrieval(monkeypatch):

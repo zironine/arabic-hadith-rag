@@ -292,7 +292,7 @@ def _catalog() -> pd.DataFrame:
 
 
 def _label(name: str, model: str | None = None) -> str:
-    return f"{'Ollama' if name == 'ollama' else 'OpenAI'} ({model or llm.default_model(name)})"
+    return f"{'Ollama' if name == 'ollama' else 'Gemini'} ({model or llm.default_model(name)})"
 
 
 def _ensure_embedder() -> str:
@@ -351,8 +351,8 @@ def page_head(title: str, subtitle: str) -> None:
 
 def privacy_mode() -> tuple[str, str]:
     """('ok'|'ext', sidebar sentence) describing what the CURRENT configuration does with a question."""
-    if "openai" in llm.provider_chain():
-        return "ext", ("Private by default. If OpenAI is used, your question and the passages are sent to it, "
+    if "gemini" in llm.provider_chain():
+        return "ext", ("Private by default. If Gemini is used, your question and the passages are sent to it, "
                        "and the app tells you.")
     return "ok", "Your data is private and stays on your device"
 
@@ -360,7 +360,7 @@ def privacy_mode() -> tuple[str, str]:
 # ==================================================================================================== session state
 GEN_AUTO = "Automatic" + (f" ({_label(config.LLM_PRIMARY).split(' ')[0]}" + (
     f", then {_label(config.LLM_FALLBACK).split(' ')[0]})" if config.LLM_FALLBACK not in ("none", config.LLM_PRIMARY) else ")"))
-GEN_OPTIONS = {GEN_AUTO: None, _label("ollama"): "ollama", _label("openai"): "openai"}
+GEN_OPTIONS = {GEN_AUTO: None, _label("ollama"): "ollama", _label("gemini"): "gemini"}
 SORTS = ["Sort by: Relevance", "Sort by: Reference"]
 PAGES = [("Home", ":material/home:"), ("Collection", ":material/menu_book:"), ("Settings", ":material/settings:"),
          ("Privacy Center", ":material/shield:"), ("Help", ":material/help:")]
@@ -417,7 +417,7 @@ with st.sidebar:
 def page_home() -> None:
     mode, _ = privacy_mode()
     tip = ("Everything runs on this computer." if mode == "ok" else
-           "An external provider (OpenAI) is configured as an answer generator or fallback. See the Privacy Center.")
+           "An external provider (Gemini) is configured as an answer generator or fallback. See the Privacy Center.")
     html_block(f"<div class='hero'>{SVG_HERO}<div class='pill' title='{esc(tip)}'>{SVG_SHIELD}<span>Privacy First</span><span class='dot {mode}'></span></div>"
                "<div class='hero-in'><div class='bism'>بسم الله الرحمن الرحيم</div><h1>Find the most relevant Hadiths</h1>"
                "<div class='sub'>with semantic search and your preferred AI model</div></div></div>")
@@ -451,7 +451,7 @@ def page_home() -> None:
                 gen = st.selectbox("Select LLM", list(GEN_OPTIONS), index=list(GEN_OPTIONS).index(S["cfg_gen"]), key="gen_w",
                                    label_visibility="collapsed")
                 pick = [GEN_OPTIONS[gen]] if GEN_OPTIONS[gen] else chain
-                states = [f"{'Ollama' if p == 'ollama' else 'OpenAI'} {'ready' if _provider_status(p, llm.default_model(p))[0] else 'unavailable'}"
+                states = [f"{'Ollama' if p == 'ollama' else 'Gemini'} {'ready' if _provider_status(p, llm.default_model(p))[0] else 'unavailable'}"
                           for p in pick]
                 html_block(f"<div class='cap'>{esc(', '.join(states))}</div>")
 
@@ -636,12 +636,12 @@ def page_privacy() -> None:
         st.markdown("**Where your question is processed**")
         rows = [("Question → embedding", "On this computer (BAAI/bge-m3)"), ("Search in the index", "On this computer (Chroma)")]
         for i, name in enumerate(chain):
-            where = "On this computer (Ollama)" if name == "ollama" else "Sent to OpenAI's servers: the question and the retrieved passages"
+            where = "On this computer (Ollama)" if name == "ollama" else "Sent to Google's Gemini servers: the question and the retrieved passages"
             rows.append(("Answer generation" if i == 0 else "Fallback answer generation", where))
         html_block("<div class='kv'>" + "".join(f"<div>{esc(k)}</div><div>{esc(v)}</div>" for k, v in rows) + "</div>")
-        if "openai" in chain:
-            notice("warn", "OpenAI is configured. It is contacted only if you choose it, or if the primary provider fails; whenever it "
-                           "produced an answer, the page says so. Remove OPENAI_API_KEY or set LLM_FALLBACK=none to keep everything local.")
+        if "gemini" in chain:
+            notice("warn", "Gemini is configured. It is contacted only if you choose it, or if the primary provider fails; whenever it "
+                           "produced an answer, the page says so. Remove GEMINI_API_KEY or set LLM_FALLBACK=none to keep everything local.")
     with st.container(key="plain2"):
         st.markdown("**What is stored**")
         st.markdown("- Nothing is written to disk: questions and answers are not logged, cached or saved.\n"
