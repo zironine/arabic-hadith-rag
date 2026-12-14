@@ -36,7 +36,7 @@ S = st.session_state
 # Inline SVG only: nothing is fetched from the internet, so the browser contacts no third party.
 SVG_LOGO = """<svg viewBox="0 0 240 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mosque and crescent">
 <g fill="none" stroke="#d9bd86" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-<path d="M104 30a22 22 0 1 0 14 38a17 17 0 1 1-14-38z" fill="#e6cd9d" stroke="none"/>
+<path d="M110 2a22 22 0 1 0 14 38a17 17 0 1 1-14-38z"fill="#e6cd9d" stroke="none"/>
 <path d="M120 138v-34c0-26 26-26 26-46"/><path d="M120 138V104c0-26-26-26-26-46"/>
 <path d="M92 138v-40c0-20 28-20 28-40c0 20 28 20 28 40v40" fill="#d9bd86" fill-opacity=".14"/>
 <path d="M38 138V86m0 0l-6-10l6-14l6 14l-6 10z M202 138V86m0 0l-6-10l6-14l6 14l-6 10z"/>
@@ -132,8 +132,30 @@ h1,h2,h3,h4{font-family:var(--serif) !important;}
 input[type="text"]{unicode-bidi:plaintext;}
 
 /* ------------------------------------------------------------ sidebar */
-section[data-testid="stSidebar"]{width:300px !important; min-width:300px !important; border-right:1px solid #0a261c;
-  background:url("__SKY__") bottom/100% auto no-repeat, linear-gradient(180deg,var(--g8) 0%,var(--g9) 100%);}
+[data-testid="stSidebar"] {
+    background:
+        url("__SKY__") bottom / 100% auto no-repeat,
+        linear-gradient(180deg, var(--g8) 0%, var(--g9) 100%);
+    border-right: 1px solid #0a261c;
+}
+
+[data-testid="stSidebar"] > div {
+    background: transparent;
+}
+
+[data-testid="stSidebarHeader"] {
+    padding: .4rem .6rem;
+    height: auto;
+}
+
+[data-testid="stSidebarHeader"] button,
+[data-testid="stSidebarCollapsedControl"] button {
+    color: var(--gold-l);
+}
+
+[data-testid="stSidebarUserContent"] {
+    padding: 0 1.1rem 1rem !important;
+}
 section[data-testid="stSidebar"] > div{background:transparent;}
 [data-testid="stSidebarHeader"]{padding:.4rem .6rem; height:auto;}
 [data-testid="stSidebarHeader"] button, [data-testid="stSidebarCollapsedControl"] button{color:var(--gold-l);}
